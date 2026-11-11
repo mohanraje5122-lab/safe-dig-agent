@@ -1,0 +1,38 @@
+backend/.venv/
+backend/.env
+backend/storage/
+demo_client/received/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+.pytest_cache/
+
+# Python
+*.py[cod]
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+
+# Node
+node_modules/
+dist/
+
+# Python test and cache
+.pytest_cache/
+__pycache__/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Personal reference files
+MyReference/
