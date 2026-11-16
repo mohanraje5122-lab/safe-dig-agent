@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Receiver (Demo)</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#16231f;--muted:#5e6d67;--line:#e4e9e6;--brand:#0f766e;--brand-soft:#dcf3ef;--red:#b42318;--red-soft:#fde7e4;--green:#15803d;--green-soft:#e3f5e9;--amber:#a15c07;--amber-soft:#fdf1d8;--slate:#334b52;--slate-soft:#e4ecee}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:inherit}
+a{color:var(--brand)}
+:focus-visible{outline:2px solid #14a394;outline-offset:1px}
+
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1120px;margin:0 auto;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--brand);color:#fff;font-weight:700}
+h1{margin:0;font-size:17px;line-height:1.2}
+.brand small{color:var(--muted);font-size:12px}
+.live{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#16a34a}.dot.off{background:var(--red)}
+
+main{max-width:1120px;margin:0 auto;padding:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:12px}
+.tile b.small{font-size:15px;line-height:1.75}
+.search{width:100%;padding:9px 12px;margin-bottom:14px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
+
+.delivery{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
+.delivery-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 16px;flex-wrap:wrap}
+.delivery-head h2{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+.meta{color:var(--muted);font-size:12px}
+.actions{display:flex;align-items:center;gap:8px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--brand-soft);color:var(--brand);white-space:nowrap}
+.tag.type{background:var(--slate-soft);color:var(--slate)}
+.btn{padding:4px 10px;border:1px solid #d3dbd7;border-radius:7px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);display:inline-block}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{padding:7px 16px;text-align:left;font-size:11px;font-weight:600;color:var(--muted);background:#f8faf9;border-block:1px solid var(--line);white-space:nowrap}
+td{padding:9px 16px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
+tbody tr:last-child td{border-bottom:0}
+.name{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.owner{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nowrap{white-space:nowrap}
+.none{color:#9aa8a3}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.pill.yes{background:var(--red-soft);color:var(--red)}.pill.no{background:var(--green-soft);color:var(--green)}.pill.unknown{background:var(--amber-soft);color:var(--amber)}
+.q-chip{padding:2px 9px;border:1px solid #d3dbd7;border-radius:99px;background:#fff;font-size:12px;cursor:pointer;white-space:nowrap}
+.q-chip:hover,.q-chip[aria-expanded=true]{border-color:var(--brand);color:var(--brand)}
+.q-chip em{font-style:normal;color:var(--red);font-weight:600}
+.path{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);direction:rtl;text-align:left}
+
+#pop{position:fixed;z-index:30;width:400px;max-width:calc(100vw - 24px);max-height:60vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 32px rgb(16 49 44 / 18%);padding:6px 0}
+#pop[hidden]{display:none}
+#pop h3{margin:0;padding:6px 14px 8px;font-size:12px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+.q{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 14px;font-size:13px}
+.q + .q{border-top:1px solid var(--line)}
+.q small{display:block;color:var(--muted);font-size:11px}
+
+#scrim{position:fixed;inset:0;z-index:40;background:rgb(12 30 26 / 45%)}
+#scrim[hidden],#drawer[hidden]{display:none}
+#drawer{position:fixed;z-index:41;top:0;right:0;bottom:0;width:620px;max-width:100vw;background:#fff;display:flex;flex-direction:column;box-shadow:-10px 0 32px rgb(0 0 0 / 20%)}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer-head h2{margin:0;font-size:15px}
+pre{flex:1;margin:0;padding:14px 16px;overflow:auto;background:#10201c;color:#d6ece6;font:12px/1.6 Consolas,monospace}
+.k{color:#7fd8c8}.s{color:#f2d58a}.n{color:#a9c7ff}.b{color:#f4a7a0}
+
+.empty{padding:70px 16px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed #cdd6d2;border-radius:10px}
+@media (max-width:720px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding-inline:12px}}
+</style></head>
+<body>
+<header><div class="bar">
+  <div class="brand"><span class="mark">C</span><div><h1>Client Receiver</h1><small>Demo endpoint. Shows exactly what SafeDig Agent delivered.</small></div></div>
+  <div class="live"><span id="dot" class="dot"></span><span id="status">Connecting…</span></div>
+</div></header>
+<main>
+  <div class="tiles" id="tiles"></div>
+  <input class="search" id="search" type="search" placeholder="Search by order, document or asset owner" aria-label="Search deliveries">
+  <div id="root"></div>
+</main>
+<div id="pop" role="tooltip" hidden></div>
+<div id="scrim" hidden></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-label="Delivered JSON" hidden>
+  <div class="drawer-head"><h2 id="drawer-title">JSON</h2><div class="actions"><button class="btn" id="copy">Copy</button><button class="btn" id="close">Close</button></div></div>
+  <pre id="json" tabindex="0"></pre>
+</aside>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dash = v => v === null || v === undefined || v === "" ? '<span class="none">—</span>' : esc(v);
+const when = v => { const d = new Date(v); return isNaN(d) ? String(v ?? "") : d.toLocaleString("en-GB", {dateStyle:"medium", timeStyle:"short"}); };
+const day = v => { if (!v) return '<span class="none">—</span>'; const d = new Date(v.length === 10 ? v + "T00:00:00" : v); return isNaN(d) ? esc(v) : d.toLocaleDateString("en-GB"); };
+const answerPill = a => `<span class="pill ${a === "Yes" ? "yes" : a === "No" ? "no" : "unknown"}">${esc(a)}</span>`;
+
+let items = [], lastPayload = "", pinned = null, hideTimer = 0;
+
+function htp(v){ return v === null || v === undefined ? '<span class="none">—</span>' : answerPill(v ? "Yes" : "No"); }
+
+function questionChip(d, mi, di){
+  const n = (d.questions || []).length;
+  if (!n) return '<span class="none">—</span>';
+  const yes = d.questions.filter(q => q.answer === "Yes").length;
+  return `<button class="q-chip" data-m="${mi}" data-d="${di}" aria-expanded="false">${n} question${n > 1 ? "s" : ""}${yes ? ` · <em>${yes} Yes</em>` : ""}</button>`;
+}
+
+function fileCell(d){
+  if (d.deliveredAs === "BASE64")
+    return d.storageFolder
+      ? `<a class="btn" target="_blank" rel="noopener" title="${esc(d.storageFolder)}" href="/api/files/${encodeURI(d.storageFolder)}/${encodeURIComponent(d.fileName)}">Open PDF</a>`
+      : '<span class="none">Not stored</span>';
+  return `<div class="path" title="${esc(d.filePath)}">${esc(d.filePath)}</div>`;
+}
+
+function matches(m, term){
+  if (!term) return true;
+  return [m.orderNo, ...m.documents.flatMap(d => [d.documentName, d.assetOwner, d.documentType])].some(v => String(v ?? "").toLowerCase().includes(term));
+}
+
+function renderTiles(){
+  const docs = items.flatMap(m => m.documents);
+  const orders = new Set(items.map(m => m.orderNo)).size;
+  const tiles = [["Deliveries", items.length], ["Orders", orders], ["Documents", docs.length], ["Last received", items[0] ? when(items[0].receivedAt) : "—", true]];
+  $("tiles").innerHTML = tiles.map(([label, value, small]) => `<div class="tile"><b class="${small ? "small" : ""}">${esc(value)}</b><span>${esc(label)}</span></div>`).join("");
+}
+
+function renderList(){
+  const term = $("search").value.trim().toLowerCase();
+  const root = $("root");
+  if (!items.length){ root.innerHTML = '<div class="empty">Nothing received yet. Upload an order from SafeDig Agent and it appears here.</div>'; return; }
+  const cards = items.map((m, mi) => [m, mi]).filter(([m]) => matches(m, term)).map(([m, mi]) => {
+    const facts = [m.order.lsbudReference && `LSBUD ${esc(m.order.lsbudReference)}`, m.order.startDate && `Works ${day(m.order.startDate)} to ${day(m.order.endDate)}`, m.order.siteLocation && esc(m.order.siteLocation)].filter(Boolean);
+    return `<section class="delivery">
+      <div class="delivery-head">
+        <div><h2>Order ${esc(m.orderNo)}</h2><div class="meta">Received ${esc(when(m.receivedAt))}${facts.length ? " · " + facts.join(" · ") : ""}</div></div>
+        <div class="actions"><span class="tag">${esc(m.uploadFormat)}</span><button class="btn" data-json="${mi}">View JSON</button></div>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Type</th><th>Document</th><th>Asset owner</th><th>Requested</th><th>HTP team</th><th>Questions</th><th>File</th></tr></thead>
+        <tbody>${m.documents.map((d, di) => `<tr>
+          <td><span class="tag type">${esc(d.documentType)}</span></td>
+          <td><div class="name" title="${esc(d.documentName)}">${esc(d.documentName)}</div></td>
+          <td><div class="owner" title="${esc(d.assetOwner)}">${dash(d.assetOwner)}</div></td>
+          <td class="nowrap">${day(d.dateRequested)}</td>
+          <td>${htp(d.htpTeamRequired)}</td>
+          <td>${questionChip(d, mi, di)}</td>
+          <td>${fileCell(d)}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+    </section>`;
+  });
+  root.innerHTML = cards.length ? cards.join("") : '<div class="empty">No delivery matches this search.</div>';
+}
+
+// ---- questions popover: appears on hover or keyboard focus, and a click keeps it open
+function showPop(chip){
+  clearTimeout(hideTimer);
+  const d = items[chip.dataset.m].documents[chip.dataset.d];
+  const pop = $("pop");
+  pop.innerHTML = `<h3>${esc(d.documentName)}</h3>` + d.questions.map(q => `<div class="q"><div>${esc(q.question)}${q.userConfirmed ? "<small>Confirmed by a reviewer</small>" : ""}</div>${answerPill(q.answer)}</div>`).join("");
+  pop.hidden = false;
+  const box = chip.getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
+  pop.style.left = Math.max(12, Math.min(box.right - width, innerWidth - width - 12)) + "px";
+  pop.style.top = (box.bottom + height + 12 > innerHeight ? Math.max(12, box.top - height - 6) : box.bottom + 6) + "px";
+  document.querySelectorAll(".q-chip[aria-expanded=true]").forEach(c => c.setAttribute("aria-expanded", "false"));
+  chip.setAttribute("aria-expanded", "true");
+}
+function hidePop(){
+  $("pop").hidden = true; pinned = null;
+  document.querySelectorAll(".q-chip[aria-expanded=true]").forEach(c => c.setAttribute("aria-expanded", "false"));
+}
+const hideSoon = () => { if (!pinned) hideTimer = setTimeout(hidePop, 180); };
+
+document.addEventListener("mouseover", e => { const c = e.target.closest?.(".q-chip"); if (c && !pinned) showPop(c); if (e.target.closest?.("#pop")) clearTimeout(hideTimer); });
+document.addEventListener("mouseout", e => { if (e.target.closest?.(".q-chip") || e.target.closest?.("#pop")) hideSoon(); });
+document.addEventListener("focusin", e => { const c = e.target.closest?.(".q-chip"); if (c && !pinned) showPop(c); });
+document.addEventListener("focusout", e => { if (e.target.closest?.(".q-chip")) hideSoon(); });
+window.addEventListener("scroll", () => { if (!$("pop").hidden) hidePop(); }, true);
+
+document.addEventListener("click", e => {
+  const chip = e.target.closest(".q-chip");
+  if (chip){
+    if (pinned === chip) { hidePop(); } else { pinned = chip; showPop(chip); }
+    return;
+  }
+  const json = e.target.closest("[data-json]");
+  if (json) return openJson(items[json.dataset.json], json);
+  if (!e.target.closest("#pop")) hidePop();
+});
+
+// ---- JSON drawer
+function highlight(text){
+  return esc(text).replace(/(&quot;(?:[^&]|&(?!quot;))*&quot;)(\s*:)?|\b(true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g, (m, str, colon, word) => {
+    if (str) return colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`;
+    return word ? `<span class="b">${m}</span>` : `<span class="n">${m}</span>`;
+  });
+}
+let opener = null, jsonText = "";
+function openJson(message, from){
+  opener = from;
+  jsonText = JSON.stringify(message, null, 2);
+  $("drawer-title").textContent = `Order ${message.orderNo}: delivered JSON`;
+  $("json").innerHTML = highlight(jsonText);
+  $("json").scrollTop = 0;
+  $("scrim").hidden = $("drawer").hidden = false;
+  $("close").focus();
+}
+function closeJson(){
+  $("scrim").hidden = $("drawer").hidden = true;
+  $("copy").textContent = "Copy";
+  if (opener && document.contains(opener)) opener.focus();
+}
+$("close").onclick = closeJson;
+$("scrim").onclick = closeJson;
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(jsonText); $("copy").textContent = "Copied"; }
+  catch { $("copy").textContent = "Copy failed"; }
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") { hidePop(); if (!$("drawer").hidden) closeJson(); } });
+$("search").addEventListener("input", () => { hidePop(); renderList(); });
+
+// ---- polling: the page only redraws when something new arrived, so it never jumps
+async function load(){
+  try {
+    const response = await fetch("/api/received");
+    if (!response.ok) throw new Error(response.status);
+    const text = await response.text();
+    if (text !== lastPayload){
+      lastPayload = text;
+      items = JSON.parse(text);
+      hidePop();
+      renderTiles();
+      renderList();
+    }
+    $("dot").className = "dot";
+    $("status").textContent = "Listening · checks every 5 seconds";
+  } catch {
+    $("dot").className = "dot off";
+    $("status").textContent = "Cannot reach the receiver";
+  }
+}
+load();
+setInterval(load, 5000);
+</script></body></html>

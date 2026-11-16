@@ -1,0 +1,29 @@
+# Web / API
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.8,<3
+pydantic-settings>=2.4,<3
+python-multipart>=0.0.9
+httpx>=0.27,<1
+
+# Database
+psycopg[binary,pool]>=3.2,<4
+
+# Security
+PyJWT>=2.9,<3
+bcrypt>=4.2,<6
+cryptography>=43
+
+# Agents / MCP
+openai>=1.50,<3
+mcp>=1.12,<2
+
+# PDF, OCR and map vision
+PyMuPDF>=1.24,<2
+opencv-python-headless>=4.10,<5
+numpy>=1.26,<3
+Pillow>=10.4
+rapidocr-onnxruntime>=1.4,<2
+
+# Network shares (UNC paths that need a username and password)
+smbprotocol>=1.14,<2

@@ -1,0 +1,212 @@
+"""Field extraction from plan text and from LSBUD page layout. Pure functions only."""
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+
+_DATE = r"(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})"
+_DATE_REQUESTED = re.compile(rf"date\s*requested\s*[:;.]?\s*{_DATE}", re.I)
+_DATE_SHORT = re.compile(rf"\bdate\s*[:;.]\s*{_DATE}", re.I)
+_SCHEME = re.compile(r"scheme\s*/?\s*ref(?:erence)?\s*[:;.]?\s*((?=[A-Za-z\-]*\d)[A-Za-z0-9\-]{4,})", re.I)
+_YOUR_REF = re.compile(r"your\s*ref\s*[:;.]\s*([A-Za-z0-9\-]{4,})", re.I)
+_OWNER_PATTERNS = [
+    re.compile(r"pipes\s+owned\s+by\s+([A-Z][\w&' ]{2,60}?)\s*(?:\(|by virtue|in its role)"),
+    re.compile(r"plan\s+is\s+produced\s+by\s+([A-Z][\w&' ]{2,60}?(?:Ltd|Limited|plc|PLC))"),
+    re.compile(r"authority\s+of\s+([A-Z][\w&' ]{2,60}?(?:Ltd|Limited|plc|PLC))"),
+]
+_LABEL_NOISE = re.compile(r"^(not supplied|n/a)$", re.I)
+
+
+def parse_date(value: str | None) -> date | None:
+    if not value:
+        return None
+    clean = value.replace(".", "/").replace("-", "/")
+    for fmt in ("%d/%m/%Y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(clean, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def plan_header(text: str) -> dict:
+    """Date and reference from a plan's title block, whether typed or OCR-read."""
+    flat = re.sub(r"\s+", " ", text)
+    match = _DATE_REQUESTED.search(flat) or _DATE_SHORT.search(flat)
+    scheme = _SCHEME.search(flat) or _YOUR_REF.search(flat)
+    return {"date_requested": parse_date(match.group(1)) if match else None, "scheme_ref": scheme.group(1) if scheme else None}
+
+
+def owner_from_statement(text: str) -> str | None:
+    """Pull an owner name from legal wording, for owners not yet in the meta table."""
+    flat = re.sub(r"\s+", " ", text)
+    for pattern in _OWNER_PATTERNS:
+        match = pattern.search(flat)
+        if match:
+            return match.group(1).strip()
+    return None
+
+
+# ------------------------------------------------------------------ LSBUD layout
+Word = list  # [x0, y0, x1, y1, text]
+
+
+def _lines(words: list[Word], tolerance: float = 3.0) -> list[list[Word]]:
+    rows: list[list[Word]] = []
+    for word in sorted(words, key=lambda w: (w[1], w[0])):
+        if rows and abs(rows[-1][0][1] - word[1]) <= tolerance:
+            rows[-1].append(word)
+        else:
+            rows.append([word])
+    return [sorted(row, key=lambda w: w[0]) for row in rows]
+
+
+def _find_label(words: list[Word], label: str) -> tuple[float, float] | None:
+    """Return (right edge, y) of the first occurrence of a possibly multi-word label."""
+    parts = label.lower().split()
+    for row in _lines(words):
+        tokens = [w[4].lower().rstrip(":") for w in row]
+        for i in range(len(tokens) - len(parts) + 1):
+            if tokens[i: i + len(parts)] == parts:
+                last = row[i + len(parts) - 1]
+                return last[2], last[1]
+    return None
+
+
+def value_right_of(words: list[Word], label: str, gap_limit: float = 60.0) -> str | None:
+    found = _find_label(words, label)
+    if not found:
+        return None
+    right, y = found
+    candidates = sorted((w for w in words if abs(w[1] - y) <= 4 and w[0] > right), key=lambda w: w[0])
+    output: list[str] = []
+    cursor = right
+    for word in candidates:
+        if output and word[0] - cursor > gap_limit:
+            break
+        output.append(word[4])
+        cursor = word[2]
+    value = " ".join(output).strip()
+    return value if value and not _LABEL_NOISE.match(value) else None
+
+
+def parse_affected_members(pages: list[list[Word]]) -> list[dict]:
+    """Read the 'Affected LSBUD members' table, which may run across pages."""
+    return _rows_from_lines(*_table_lines(pages))
+
+
+_TABLE_END = ("status explanation", "not affected lsbud", "non-lsbud members", "important notices")
+_PAGE_FURNITURE = ("enquiry confirmation", "lsbud ref", "date of enquiry", "time of enquiry")
+
+
+def _table_lines(pages: list[list[Word]]) -> tuple[list[tuple[int, list[Word]]], dict[str, float]]:
+    """Return (page index, words) for every line of the table body, and the column positions."""
+    collected: list[tuple[int, list[Word]]] = []
+    columns: dict[str, float] = {}
+    started = False
+    for page_index, words in enumerate(pages):
+        for line in _lines(words):
+            joined = " ".join(w[4] for w in line).lower()
+            if not started:
+                started = "affected lsbud members" in joined and "not affected" not in joined
+                continue
+            if "asset owner" in joined and "status" in joined:
+                columns = columns or _column_positions(line)
+                continue
+            if not columns:
+                continue
+            if any(stop in joined for stop in _TABLE_END):
+                return collected, columns
+            if re.fullmatch(r"page \d+ of \d+|generated by.*|onecallaccess", joined) or joined.startswith(_PAGE_FURNITURE):
+                continue
+            collected.append((page_index, line))
+    return collected, columns
+
+
+def _cells(line: list[Word], columns: dict[str, float]) -> dict[str, str]:
+    ordered = sorted(columns.items(), key=lambda item: item[1])
+    cells: dict[str, list[str]] = {name: [] for name, _ in ordered}
+    for word in line:
+        name = ordered[0][0]
+        for column, x in ordered:
+            if word[0] >= x - 6:
+                name = column
+        cells[name].append(word[4])
+    return {name: " ".join(parts).strip() for name, parts in cells.items()}
+
+
+def _rows_from_lines(lines: list[tuple[int, list[Word]]], columns: dict[str, float]) -> list[dict]:
+    """A line with only an owner name is part of a wrapped cell.
+
+    Cells may be centred vertically, so the status can sit on the wrapped name's
+    first or last line. Each wrapped line joins whichever data line is nearer.
+    """
+    parsed = [(page, line[0][1], _cells(line, columns)) for page, line in lines]
+    anchors = [i for i, (_, _, cells) in enumerate(parsed) if cells.get("status")]
+    rows = {i: dict(parsed[i][2]) for i in anchors}
+    prefixes: dict[int, list[str]] = {i: [] for i in anchors}
+    suffixes: dict[int, list[str]] = {i: [] for i in anchors}
+
+    def distance(a: int, b: int) -> float:
+        return abs(parsed[a][1] - parsed[b][1]) if parsed[a][0] == parsed[b][0] else float("inf")
+
+    for index, (_, _, cells) in enumerate(parsed):
+        if index in rows or not cells.get("asset_owner"):
+            continue
+        before = max((a for a in anchors if a < index), default=None)
+        after = min((a for a in anchors if a > index), default=None)
+        if before is None and after is None:
+            continue
+        if after is not None and (before is None or distance(index, after) < distance(index, before)):
+            prefixes[after].append(cells["asset_owner"])
+        else:
+            suffixes[before].append(cells["asset_owner"])
+
+    output = []
+    for index in anchors:
+        row = rows[index]
+        row["asset_owner"] = " ".join([*prefixes[index], row.get("asset_owner", ""), *suffixes[index]]).strip()
+        output.append(row)
+    return _finalise(output)
+
+
+def _column_positions(header: list[Word]) -> dict[str, float]:
+    words = [(w[0], w[4].lower()) for w in header]
+    positions: dict[str, float] = {}
+    for i, (x, text) in enumerate(words):
+        following = words[i + 1][1] if i + 1 < len(words) else ""
+        if text == "asset" and following == "owner":
+            positions["asset_owner"] = x
+        elif text == "asset" and following == "type":
+            positions["asset_type"] = x
+        elif text.startswith("phone"):
+            positions["phone_email"] = x
+        elif text == "emergency":
+            positions["emergency_only"] = x
+        elif text == "status":
+            positions["status"] = x
+    return positions
+
+
+def _finalise(rows: list[dict]) -> list[dict]:
+    return [
+        {"asset_owner": r.get("asset_owner", "").strip(), "asset_type": re.sub(r"^\W+", "", r.get("asset_type") or "") or None,
+         "phone_email": r.get("phone_email") or None, "emergency_only": r.get("emergency_only") or None, "status": r.get("status") or None}
+        for r in rows if r.get("asset_owner", "").strip()
+    ]
+
+
+def lsbud_fields(first_page: list[Word]) -> dict:
+    enquiry_date = value_right_of(first_page, "Date of enquiry")
+    enquiry_time = value_right_of(first_page, "Time of enquiry")
+    email = next((w[4] for w in first_page if re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", w[4], re.I)), None)
+    return {
+        "start_date": parse_date(value_right_of(first_page, "Start date")),
+        "end_date": parse_date(value_right_of(first_page, "End date")),
+        "date_of_enquiry_date": parse_date(enquiry_date),
+        "time_of_enquiry": enquiry_time,
+        "scheme_ref": value_right_of(first_page, "Scheme/Reference"),
+        "lsbud_ref": (value_right_of(first_page, "LSBUD Ref") or "").split(" ")[0] or None,
+        "site_location": value_right_of(first_page, "Confirmed location"),
+        "enquirer_email": email,
+    }
