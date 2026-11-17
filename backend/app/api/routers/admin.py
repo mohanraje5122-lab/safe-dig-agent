@@ -286,7 +286,9 @@ def delete_question(question_id: int, user: CurrentUser = Depends(require("admin
 # --------------------------------------------------------------------- AI config
 class AiBody(BaseModel):
     enabled: bool
+    provider: Literal["AZURE", "OPENAI_COMPATIBLE"] = "AZURE"
     endpoint: str = ""
+    supports_images: bool = True
     deployment: str = "gpt-4o"
     api_version: str = "2024-02-15-preview"
     max_tool_calls: int = Field(default=6, ge=0, le=20)

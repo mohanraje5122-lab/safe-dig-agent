@@ -192,7 +192,7 @@ class MapQuestionExtractor(PlanExtractor):
     @staticmethod
     def _model_opinions(document_id, path, definitions, scans, owner, context: AgentContext, notes):
         opinions: dict[str, list[Opinion]] = {}
-        if not (scans and context.llm.available):
+        if not (scans and context.llm.can_see_images):
             return opinions, False
         agent = VisionAgent(context)
         pages = scans[: context.llm.settings["max_vision_pages"]]

@@ -55,7 +55,9 @@ DEFAULTS: dict[str, dict] = {
     },
     "ai_settings": {
         "enabled": False,
+        "provider": "OPENAI_COMPATIBLE",
         "endpoint": "",
+        "supports_images": True,
         "deployment": "gpt-4o",
         "api_version": "2024-02-15-preview",
         "max_tool_calls": 6,

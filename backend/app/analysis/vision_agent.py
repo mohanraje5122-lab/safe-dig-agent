@@ -11,7 +11,7 @@ import json
 import logging
 
 from app.agents.base import AgentContext
-from app.agents.llm import image_part
+from app.agents.llm import assistant_turn, image_part
 from app.analysis.resolver import Opinion
 
 log = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ class VisionAgent:
             message = reply.message
             if not message.tool_calls:
                 return self._parse(message.content or "", page)
-            messages.append(message.model_dump(exclude_none=True))
+            messages.append(assistant_turn(message))
             follow_up: list[dict] = []
             for call in message.tool_calls:
                 content, picture = self._run_tool(path, page, call.function.name, call.function.arguments)
