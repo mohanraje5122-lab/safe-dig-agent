@@ -1,0 +1,49 @@
+# SafeDig Agent requirements for Python 3.13 / 3.14.
+#
+# Same packages as requirements.txt, except the OCR library. rapidocr-onnxruntime is
+# plain Python, but its package label says "Python below 3.13", so pip refuses it on
+# 3.14. Install in TWO steps (run from the backend folder):
+#
+#   .venv\Scripts\python -m pip install --upgrade pip
+#   .venv\Scripts\pip install -r requirements-py314.txt
+#   .venv\Scripts\pip install rapidocr-onnxruntime==1.4.4 --no-deps --ignore-requires-python
+#
+# The last command skips only that label check. Its dependencies are listed below,
+# so nothing is missing.
+
+# Web / API
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.8,<3
+pydantic-settings>=2.4,<3
+python-multipart>=0.0.9
+httpx>=0.27,<1
+
+# Database
+psycopg[binary,pool]>=3.2.12,<4
+
+# Security
+PyJWT>=2.9,<3
+bcrypt>=4.2,<6
+cryptography>=43
+
+# Agents / MCP
+openai>=1.50,<3
+mcp>=1.12,<2
+
+# PDF and map vision
+PyMuPDF>=1.26,<2
+opencv-python-headless>=4.12,<5
+numpy>=2.3.2,<3
+Pillow>=11.3
+
+# OCR engine and the dependencies of rapidocr-onnxruntime 1.4.4 (installed in step 3 above)
+onnxruntime>=1.23
+pyclipper>=1.2.0
+Shapely>=2.1.2
+PyYAML>=6.0.3
+six>=1.15.0
+tqdm
+
+# Network shares (UNC paths that need a username and password)
+smbprotocol>=1.14,<2

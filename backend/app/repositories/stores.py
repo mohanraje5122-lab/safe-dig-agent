@@ -169,6 +169,14 @@ class AuditRepository(_Repository):
     def list(self, page, size): return self.db.rows("sp_audit_list", page=page, size=size)
 
 
+class ManualUploadRepository(_Repository):
+    """Documents a user uploaded by hand on the Upload Documents screen."""
+
+    def list(self, user_id, search, page, size): return self.db.rows("sp_manual_upload_list", user_id=user_id, search=search, page=page, size=size)
+    def delete_document(self, **kw): return self.db.one("sp_manual_document_delete", **kw)
+    def summary(self, user_id): return self.db.one("sp_manual_upload_summary", user_id=user_id)
+
+
 class Repositories:
     """Everything an agent or service might need, wired once."""
 
@@ -187,3 +195,4 @@ class Repositories:
         self.monitor = MonitorRepository(db)
         self.uploads = UploadRepository(db)
         self.audit = AuditRepository(db)
+        self.manual_uploads = ManualUploadRepository(db)

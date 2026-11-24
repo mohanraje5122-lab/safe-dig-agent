@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Activity, Bot, Cable, ClipboardList, FileCheck2, Inbox, KeyRound, LayoutDashboard, LogOut, Menu, Network, ScrollText, Users } from "lucide-react";
+import { Activity, Bot, Cable, ClipboardList, FileCheck2, FileUp, Inbox, KeyRound, LayoutDashboard, LogOut, Menu, Network, ScrollText, Users } from "lucide-react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Field, Modal, useToast } from "./ui.jsx";
 
 const MAIN = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/upload", label: "Prints - Manual Feed", icon: FileUp, permission: "orders.manual_upload" },
+  { to: "/orders", label: "Safe Dig Validation", icon: ClipboardList },
   { to: "/monitor", label: "Live Monitor", icon: Activity },
-  { to: "/orders", label: "Order Summary", icon: ClipboardList },
 ];
 const ADMIN = [
   { to: "/admin/users", label: "Users & Roles", icon: Users, permission: "admin.users" },
@@ -36,7 +37,7 @@ function ChangePassword({ forced, onClose }) {
     }
   };
   return (
-    <Modal title={forced ? "Set a new password to continue" : "Change password"} onClose={forced ? () => {} : onClose}>
+    <Modal title={forced ? "Set a new password to continue" : "Change password"} onClose={forced ? () => { } : onClose}>
       <form onSubmit={save} className="stack">
         <Field label="Current password"><input type="password" required value={form.current_password} onChange={(e) => setForm({ ...form, current_password: e.target.value })} /></Field>
         <Field label="New password" hint="At least 10 characters with upper case, lower case and a number."><input type="password" required value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} /></Field>
@@ -60,7 +61,7 @@ export default function Layout({ children }) {
       <aside className={open ? "open" : ""}>
         <div className="brand"><span className="logo">▲</span><div><b>SafeDig Agent</b><small>Document intelligence</small></div></div>
         <nav>
-          {MAIN.map(link)}
+          {MAIN.filter((item) => !item.permission || can(item.permission)).map(link)}
           {adminItems.length > 0 && <div className="nav-label">Admin panel</div>}
           {adminItems.map(link)}
         </nav>

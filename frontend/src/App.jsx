@@ -3,6 +3,7 @@ import { useAuth } from "./auth.jsx";
 import Layout from "./components/Layout.jsx";
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import ManualUpload from "./pages/ManualUpload.jsx";
 import Orders from "./pages/Orders.jsx";
 import Monitor from "./pages/Monitor.jsx";
 import OrderDetail from "./pages/OrderDetail.jsx";
@@ -34,6 +35,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/upload" element={<Guard permission="orders.manual_upload"><ManualUpload /></Guard>} />
         <Route path="/monitor" element={<Monitor />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/orders/:orderNo" element={<OrderDetail />} />

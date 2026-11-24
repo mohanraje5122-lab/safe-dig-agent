@@ -29,7 +29,7 @@ export default function Orders() {
 
   return (
     <>
-      <PageHead title="Order Summary" subtitle="Every order, with what has arrived and how far it has got." />
+      <PageHead title="Safe Dig Validation" subtitle="Every order, with what has arrived and how far it has got." />
       <section className="card">
         <div className="card-head">
           <h2>Orders</h2>
@@ -48,7 +48,7 @@ export default function Orders() {
                   <td onClick={(e) => e.stopPropagation()}>
                     <div className="row">
                       <Link className="btn icon" aria-label={`View order ${o.order_no}`} to={`/orders/${o.order_no}`}><Eye size={16} /></Link>
-                      {config.upload_mode === "MANUAL" && can("orders.upload") && <button className="btn primary small" disabled={o.ready === 0} onClick={() => upload(o.order_no)}><UploadCloud size={15} />Upload</button>}
+                      {config.upload_mode === "MANUAL" && can("orders.upload") && <button className="btn primary small" disabled={o.ready === 0} onClick={() => upload(o.order_no)}><UploadCloud size={15} />Approve for Upload</button>}
                     </div>
                   </td>
                 </tr>

@@ -52,9 +52,9 @@ function QuestionCard({ question, canConfirm, locked, onDecide, onShowPage }) {
         <div className="stack correction">
           <div className="grid-2">
             <Field label="Correct answer"><select value={answer} onChange={(e) => setAnswer(e.target.value)}><option>Yes</option><option>No</option></select></Field>
-            <Field label="Page (optional)"><input type="number" min="1" value={page} onChange={(e) => setPage(e.target.value)} /></Field>
+            <Field label="Page number (optional)"><input type="number" min="1" value={page} onChange={(e) => setPage(e.target.value)} /></Field>
           </div>
-          <Field label="Comment for the agent" hint="Say exactly where the pipe, cable or symbol is. This trains future scans.">
+          <Field label="Detailed comment (helps future scans)" hint="Say exactly where the pipe, cable or symbol is. This trains future scans.">
             <textarea rows="3" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="e.g. Amber line runs along the north edge of the map, top right of page 2" />
           </Field>
           <div className="row">
@@ -153,7 +153,7 @@ export default function OrderDetail() {
     <>
       <PageHead title={`Order ${orderNo}`} subtitle={`${documents.length} document(s) received`}>
         <Link className="btn" to="/orders"><ArrowLeft size={16} />Orders</Link>
-        {manual && can("orders.upload") && <button className="btn primary" disabled={ready === 0} onClick={() => perform(() => api.post(`/orders/${orderNo}/upload`), "Queued for upload.")}><UploadCloud size={16} />Upload {ready > 0 ? `${ready} ready` : ""}</button>}
+        {manual && can("orders.upload") && <button className="btn primary" disabled={ready === 0} onClick={() => perform(() => api.post(`/orders/${orderNo}/upload`), "Queued for upload.")}><UploadCloud size={16} />Approve for Upload{ready > 0 ? ` (${ready})` : ""}</button>}
       </PageHead>
 
       <section className="card">

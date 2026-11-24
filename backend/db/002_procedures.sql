@@ -875,3 +875,48 @@ LANGUAGE sql STABLE AS $$
     FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
     ORDER BY a.created_at DESC LIMIT p_size OFFSET (p_page - 1) * p_size;
 $$;
+-- --------------------------------------------------------------- manual upload
+-- Documents a user uploaded by hand, newest first, for the Upload Documents screen.
+DROP FUNCTION IF EXISTS sp_manual_upload_list(uuid, text, int, int);
+CREATE OR REPLACE FUNCTION sp_manual_upload_list(p_user_id uuid, p_search text, p_page int, p_size int)
+RETURNS TABLE (id uuid, order_no text, document_name text, original_name text, doc_type text, page_count int, size_bytes bigint,
+               uploaded_by text, pipeline_stage text, ocr_status text, validation_status text, confirmation_status text,
+               upload_status text, last_error text, received_at timestamptz, can_delete boolean, total bigint)
+LANGUAGE sql STABLE AS $$
+    SELECT d.id, d.order_no, coalesce(d.document_name, d.original_name), d.original_name, d.doc_type, d.page_count, d.size_bytes,
+           d.sender, d.pipeline_stage, d.ocr_status, d.validation_status, d.confirmation_status, d.upload_status, d.last_error,
+           d.received_at, d.pipeline_stage IN ('DONE', 'FAILED') AND d.upload_status NOT IN ('QUEUED', 'UPLOADING', 'UPLOADED'), count(*) OVER ()
+    FROM documents d
+    WHERE d.source_type = 'MANUAL' AND (p_user_id IS NULL OR d.owner_user_id = p_user_id)
+      AND (p_search IS NULL OR d.order_no ILIKE '%' || p_search || '%' OR d.original_name ILIKE '%' || p_search || '%'
+           OR d.document_name ILIKE '%' || p_search || '%')
+    ORDER BY d.received_at DESC LIMIT p_size OFFSET (p_page - 1) * p_size;
+$$;
+
+-- Counters for the cards at the top of the Upload Documents screen.
+CREATE OR REPLACE FUNCTION sp_manual_upload_summary(p_user_id uuid)
+RETURNS TABLE (uploaded_today bigint, in_progress bigint, awaiting_confirmation bigint, ready_for_upload bigint,
+               sent_to_client bigint, needs_attention bigint)
+LANGUAGE sql STABLE AS $$
+    SELECT count(*) FILTER (WHERE d.received_at >= date_trunc('day', now())),
+           count(*) FILTER (WHERE d.pipeline_stage NOT IN ('DONE', 'FAILED')),
+           count(*) FILTER (WHERE d.pipeline_stage = 'DONE' AND d.confirmation_status = 'PENDING'),
+           count(*) FILTER (WHERE d.upload_status = 'READY'),
+           count(*) FILTER (WHERE d.upload_status = 'UPLOADED'),
+           count(*) FILTER (WHERE d.pipeline_stage = 'FAILED' OR d.validation_status = 'FAILED' OR d.upload_status = 'FAILED')
+    FROM documents d
+    WHERE d.source_type = 'MANUAL' AND (p_user_id IS NULL OR d.owner_user_id = p_user_id);
+$$;
+-- Manual uploads are created by sp_document_create; the Classifier decides their type.
+DROP FUNCTION IF EXISTS sp_manual_document_create(text, uuid, uuid, text, text, text, text, text, text, text, bigint, int, text, text);
+
+-- Deletes a manual upload in one step, only while it is safe: the agents have finished
+-- and it is not queued, being sent or already sent. Returns what was deleted, or nothing.
+CREATE OR REPLACE FUNCTION sp_manual_document_delete(p_id uuid, p_user_id uuid)
+RETURNS TABLE (id uuid, order_no text, original_name text, temp_path text)
+LANGUAGE sql AS $$
+    DELETE FROM documents d
+    WHERE d.id = p_id AND d.source_type = 'MANUAL' AND (p_user_id IS NULL OR d.owner_user_id = p_user_id)
+      AND d.pipeline_stage IN ('DONE', 'FAILED') AND d.upload_status NOT IN ('QUEUED', 'UPLOADING', 'UPLOADED')
+    RETURNING d.id, d.order_no, d.original_name, d.temp_path;
+$$;

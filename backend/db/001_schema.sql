@@ -332,3 +332,7 @@ ALTER TABLE documents ADD COLUMN IF NOT EXISTS order_assigned boolean NOT NULL D
 ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS action text NOT NULL DEFAULT '';               -- what the agent is doing right now
 ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS tool text;                                     -- the MCP tool behind that action
 CREATE INDEX IF NOT EXISTS ix_agent_runs_time ON agent_runs (started_at DESC);
+-- Manual upload screen: a signed-in user uploads documents by hand (source_type MANUAL).
+ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_source_type_check;
+ALTER TABLE documents ADD CONSTRAINT documents_source_type_check CHECK (source_type IN ('EMAIL', 'FOLDER', 'MANUAL'));
+CREATE INDEX IF NOT EXISTS ix_documents_source ON documents (source_type, received_at DESC);

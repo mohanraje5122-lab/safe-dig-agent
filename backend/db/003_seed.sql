@@ -108,3 +108,11 @@ INSERT INTO question_definitions (doc_type, question_key, question, guidance, si
   'Yes if the map shows any of: a green hand symbol, green text such as "Embedded Network In This Area", or grey shaded shared areas.',
   '["elec_embedded_text","elec_grey_shared"]', true, true, 20)
 ON CONFLICT (question_key) DO NOTHING;
+-- Manual upload screen (added later): every role may upload documents by hand.
+INSERT INTO permissions (code, category, description) VALUES
+ ('orders.manual_upload', 'Orders', 'Upload documents manually from the Upload Documents screen')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO role_permissions (role_id, permission_code)
+SELECT r.id, 'orders.manual_upload' FROM roles r WHERE r.code IN ('ADMIN', 'SUPER_USER', 'SAFEDIG_USER')
+ON CONFLICT DO NOTHING;

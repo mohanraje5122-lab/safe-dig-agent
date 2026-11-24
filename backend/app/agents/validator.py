@@ -24,9 +24,12 @@ class Facts:
     lsbud_owners: list[dict]
 
 
+ORDER_GIVEN_BY_SOURCE = {"FOLDER", "MANUAL"}  # file name, or typed on the Upload Documents screen
+
+
 def order_comes_from_pdf(document: dict) -> bool:
-    """Folder documents take it from the file name, and a user can assign one by hand."""
-    return document["source_type"] != "FOLDER" and not document["order_assigned"]
+    """Folder and manual uploads arrive with an order number, and a user can assign one by hand."""
+    return document["source_type"] not in ORDER_GIVEN_BY_SOURCE and not document["order_assigned"]
 
 
 class Rule(ABC):
@@ -75,10 +78,12 @@ class NewAssetOwner(Rule):
 class SchemeMatchesOrder(Rule):
     def check(self, facts):
         document = facts.document
-        if not order_comes_from_pdf(document):
+        manual = document["source_type"] == "MANUAL"  # the user typed the order, so it must agree with the plan
+        if not (order_comes_from_pdf(document) or manual):
             return []
         if facts.rules["check_scheme_matches_order"] and document["scheme_ref"] and document["order_no"] and document["scheme_ref"] != document["order_no"]:
-            return [self.issue(ERROR, f"Plan reference {document['scheme_ref']} does not match order {document['order_no']}.")]
+            entered = " entered at manual upload. Delete it and upload the right document" if manual else ""
+            return [self.issue(ERROR, f"Plan reference {document['scheme_ref']} does not match order {document['order_no']}{entered}.")]
         return []
 
 

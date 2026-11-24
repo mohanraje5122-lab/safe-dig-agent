@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routers import admin, auth, monitor, orders
+from app.api.routers import admin, auth, manual_upload, monitor, orders
 from app.core.config import BACKEND_ROOT, get_settings
 
 app = FastAPI(title="SafeDig Agent API", version="1.0.0")
@@ -18,6 +18,7 @@ app.include_router(auth.router)
 app.include_router(orders.router)
 app.include_router(monitor.router)
 app.include_router(admin.router)
+app.include_router(manual_upload.router)
 
 
 @app.exception_handler(psycopg.errors.RaiseException)
