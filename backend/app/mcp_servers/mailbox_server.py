@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
-from app.mcp_servers.mail_providers import GraphProvider, ImapProvider, MailProvider
+from app.mcp_servers.mail_providers import GraphProvider, ImapProvider, MailProvider, subject_filter
 from app.mcp_servers.runtime import repos, storage_dir
 
 server = FastMCP("safedig-mailbox")
@@ -34,11 +34,14 @@ def test_mailbox(mailbox_id: str) -> dict:
 
 
 @server.tool()
-def fetch_new_messages(mailbox_id: str, limit: int = 25) -> dict:
-    """Fetch unseen messages. Attachments are written to quarantine and returned as paths."""
+def fetch_new_messages(mailbox_id: str, limit: int = 25, subject_regex: str | None = None) -> dict:
+    """Fetch unseen messages whose subject matches ``subject_regex``. Other mail is not downloaded.
+
+    Attachments are written to quarantine and returned as paths.
+    """
     mailbox = _load(mailbox_id)
     intake = repos().intake
-    messages = _provider(mailbox).fetch_recent(limit, lambda ref: intake.message_seen(mailbox_id, ref))
+    messages = _provider(mailbox).fetch_recent(limit, lambda ref: intake.message_seen(mailbox_id, ref), subject_filter(subject_regex))
     quarantine = storage_dir("quarantine")
     output = []
     for message in messages:

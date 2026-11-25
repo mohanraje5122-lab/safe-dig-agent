@@ -40,10 +40,22 @@ class MailMessage:
     sent_at: str | None = None
 
 
+def subject_filter(pattern: str | None):
+    """``wanted(subject)`` for the configured Safe Dig subject pattern. No pattern takes every subject."""
+    if not pattern:
+        return lambda subject: True
+    compiled = re.compile(pattern, re.I)
+    return lambda subject: bool(compiled.search(subject or ""))
+
+
 class MailProvider(ABC):
     @abstractmethod
-    def fetch_recent(self, limit: int, skip) -> list[MailMessage]:
-        """Return recent messages. ``skip(ref)`` avoids downloading seen mail."""
+    def fetch_recent(self, limit: int, skip, wanted=None) -> list[MailMessage]:
+        """Return recent messages. ``skip(ref)`` avoids downloading seen mail.
+
+        ``wanted(subject)`` is checked before a message is downloaded, so mail with another
+        subject is never fetched, never stored and never logged.
+        """
 
     @abstractmethod
     def test(self) -> str: ...
@@ -121,7 +133,8 @@ class ImapProvider(MailProvider):
         client.logout()
         return f"Connected to {self.host} and opened {self.folder}."
 
-    def fetch_recent(self, limit: int, skip) -> list[MailMessage]:
+    def fetch_recent(self, limit: int, skip, wanted=None) -> list[MailMessage]:
+        wanted = wanted or (lambda subject: True)
         client = self._connect()
         try:
             since = (datetime.now(timezone.utc) - timedelta(days=LOOKBACK_DAYS)).strftime("%d-%b-%Y")
@@ -130,7 +143,7 @@ class ImapProvider(MailProvider):
             messages: list[MailMessage] = []
             for uid in reversed(uids):
                 ref = f"imap:{uid.decode()}"
-                if skip(ref):
+                if skip(ref) or not wanted(self._subject(client, uid)):
                     continue
                 _, parts = client.uid("FETCH", uid, "(BODY.PEEK[])")
                 raw = next((p[1] for p in parts if isinstance(p, tuple)), None)
@@ -141,6 +154,13 @@ class ImapProvider(MailProvider):
             return messages
         finally:
             client.logout()
+
+    @staticmethod
+    def _subject(client: imaplib.IMAP4, uid: bytes) -> str:
+        """Only the Subject header: cheap, and it leaves the message unread."""
+        _, parts = client.uid("FETCH", uid, "(BODY.PEEK[HEADER.FIELDS (SUBJECT)])")
+        raw = next((p[1] for p in parts if isinstance(p, tuple)), b"")
+        return _clean(_decode(email.message_from_bytes(raw).get("Subject")))
 
 
 class GraphProvider(MailProvider):
@@ -169,7 +189,8 @@ class GraphProvider(MailProvider):
             response.raise_for_status()
             return f"Connected to {self.mailbox}, folder {response.json().get('displayName')}."
 
-    def fetch_recent(self, limit: int, skip) -> list[MailMessage]:
+    def fetch_recent(self, limit: int, skip, wanted=None) -> list[MailMessage]:
+        wanted = wanted or (lambda subject: True)
         since = (datetime.now(timezone.utc) - timedelta(days=LOOKBACK_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
         with httpx.Client(timeout=120) as http:
             headers = {"Authorization": f"Bearer {self._token(http)}"}
@@ -183,7 +204,7 @@ class GraphProvider(MailProvider):
                 payload = response.json()
                 for item in payload.get("value", []):
                     ref = f"graph:{item['id']}"
-                    if skip(ref):
+                    if skip(ref) or not wanted(item.get("subject") or ""):
                         continue
                     messages.append(self._convert(http, headers, item, ref))
                     if len(messages) >= limit:

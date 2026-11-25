@@ -94,8 +94,9 @@ class IntakeAgent:
         mailbox_id = str(mailbox["id"])
         try:
             with self._check() as check:
-                messages = self.tools.call("mailbox", "fetch_new_messages", mailbox_id=mailbox_id)["messages"]
                 rules = self.repos.settings.get("intake_rules")
+                # Only mail with the Safe Dig subject is fetched. Other mail is left alone and not logged.
+                messages = self.tools.call("mailbox", "fetch_new_messages", mailbox_id=mailbox_id, subject_regex=rules["subject_regex"])["messages"]
                 for message in messages:
                     self._handle_message(mailbox, message, rules)
                 if messages:

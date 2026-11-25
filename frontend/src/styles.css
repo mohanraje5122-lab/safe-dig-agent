@@ -93,11 +93,23 @@ td.empty { text-align: center; padding: 40px 16px; color: var(--muted); }
 
 /* Review */
 .htp { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.review { display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; border-top: 1px solid var(--line); }
-.review-left { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 780px; overflow-y: auto; border-right: 1px solid var(--line); }
-.review-right { min-height: 620px; }
+.review { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); border-top: 1px solid var(--line); }
+.review-left { min-width: 0; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 780px; overflow-y: auto; border-right: 1px solid var(--line); }
+.review-right { min-width: 0; min-height: 620px; }
+.review .row .btn { white-space: normal; }
+.correct-all { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; border: 1px dashed var(--brand); border-radius: 9px; background: var(--teal-bg); }
+/* The order's tables fit the card at normal zoom instead of scrolling sideways. */
+.table-wrap.tight th, .table-wrap.tight td { padding: 8px 8px; }
+.table-wrap.tight td.clip { max-width: 130px; }
 .pdf { width: 100%; height: 100%; min-height: 780px; border: 0; display: block; }
 .pdf-empty { display: grid; place-items: center; height: 100%; min-height: 400px; color: var(--muted); }
+/* Page viewer: every page is an image scaled to the panel width, so it never scrolls sideways. */
+.pdf-pages { height: 780px; overflow-y: auto; overflow-x: hidden; padding: 10px; display: flex; flex-direction: column; gap: 12px; background: #525659; }
+.pdf-page { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.pdf-sheet { width: 100%; max-width: 100%; display: grid; place-items: center; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.pdf-sheet img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pdf-page figcaption { text-align: center; font-size: 12px; color: #e5e7eb; }
+.assign-preview .pdf-pages { height: 62vh; }
 .question { padding: 12px; border: 1px solid var(--line); border-radius: 9px; display: flex; flex-direction: column; gap: 8px; }
 .question.done { background: #f7fbf9; border-color: #c8e3d6; }
 .q-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; } .q-top p { font-weight: 600; }

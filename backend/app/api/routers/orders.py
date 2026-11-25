@@ -3,8 +3,9 @@ from __future__ import annotations
 import re
 from datetime import date
 
+import pymupdf
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, current_user, get_repos, page_of, require
@@ -99,6 +100,30 @@ def document_file(document_id: str, user: CurrentUser = Depends(current_user), r
     return FileResponse(document["temp_path"], media_type="application/pdf", content_disposition_type="inline", filename=document["original_name"])
 
 
+PAGE_IMAGE_DPI = 110      # sharp enough to read map labels, small enough to load quickly
+PAGE_IMAGE_QUALITY = 82   # JPEG quality for the in-app page viewer
+PAGE_CACHE = "private, max-age=3600"
+
+
+@router.get("/documents/{document_id}/pages")
+def document_pages(document_id: str, user: CurrentUser = Depends(current_user), repos: Repositories = Depends(get_repos)):
+    """Page sizes in points, so the viewer can lay out every page before its image loads."""
+    document = _owned_document(document_id, user, repos)
+    with pymupdf.open(document["temp_path"]) as pdf:
+        return {"pages": [{"width": round(p.rect.width), "height": round(p.rect.height)} for p in pdf]}
+
+
+@router.get("/documents/{document_id}/pages/{number}")
+def document_page_image(document_id: str, number: int, user: CurrentUser = Depends(current_user), repos: Repositories = Depends(get_repos)):
+    """One page as a JPEG. The app shows these instead of the browser's PDF viewer, so pages always fit the panel."""
+    document = _owned_document(document_id, user, repos)
+    with pymupdf.open(document["temp_path"]) as pdf:
+        if not 1 <= number <= pdf.page_count:
+            raise HTTPException(404, "Page not found.")
+        image = pdf[number - 1].get_pixmap(dpi=PAGE_IMAGE_DPI, alpha=False).tobytes("jpeg", jpg_quality=PAGE_IMAGE_QUALITY)
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": PAGE_CACHE})
+
+
 @router.post("/documents/{document_id}/upload")
 def upload_document(document_id: str, user: CurrentUser = Depends(require("orders.upload")), repos: Repositories = Depends(get_repos)):
     document = _owned_document(document_id, user, repos)
@@ -137,6 +162,28 @@ def confirm_question(document_id: str, question_key: str, body: ConfirmRequest, 
     repos.audit.add(user.id, "CONFIRM_QUESTION", document_id, {"question": question_key, "is_correct": body.is_correct})
     refreshed = repos.documents.get(document_id)
     return {"confirmation_status": refreshed["confirmation_status"], "upload_status": refreshed["upload_status"], "htp_required": refreshed["htp_required"]}
+
+
+@router.post("/documents/{document_id}/questions/confirm-all")
+def confirm_all_questions(document_id: str, user: CurrentUser = Depends(require("orders.confirm")), repos: Repositories = Depends(get_repos)):
+    """Mark every question the reviewer has not answered yet as correct.
+
+    Answers already given (Correct or Incorrect) are kept. Questions the scan could not
+    answer ("Unknown") need a Yes or No, so they are left for the reviewer.
+    """
+    document = _owned_document(document_id, user, repos)
+    if document["upload_status"] in ("UPLOADED", "UPLOADING", "QUEUED"):
+        raise HTTPException(409, "This document has already been sent for upload.")
+    open_questions = [q for q in repos.questions.for_document(document_id) if not q["user_decision"]]
+    confirmable = [q for q in open_questions if q["scan_answer"] != "Unknown"]
+    for question in confirmable:
+        repos.questions.confirm(document_id=document_id, question_key=question["question_key"], is_correct=True, correct_answer=None,
+                                comment=None, page=None, user_id=user.id)
+    if confirmable:
+        repos.audit.add(user.id, "CONFIRM_ALL_QUESTIONS", document_id, {"questions": [q["question_key"] for q in confirmable]})
+    refreshed = repos.documents.get(document_id)
+    return {"confirmed": len(confirmable), "needs_answer": len(open_questions) - len(confirmable),
+            "confirmation_status": refreshed["confirmation_status"], "upload_status": refreshed["upload_status"]}
 
 
 @router.put("/documents/{document_id}/fields")

@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, ClipboardCheck, Eye, FileStack, Hash, List
 import { api, query } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import AssignOrder from "../components/AssignOrder.jsx";
-import { Badge, PageHead, Pagination, Spinner, fmtDate, useLoad } from "../components/ui.jsx";
+import { Badge, PageHead, Pagination, RefreshButton, Spinner, fmtDate, useLoad } from "../components/ui.jsx";
 
 const REFRESH_MS = 15000;
 
@@ -44,7 +44,7 @@ export default function Dashboard() {
   ];
   return (
     <>
-      <PageHead title="Dashboard" subtitle="Live view of the documents received for your orders." />
+      <PageHead title="Dashboard" subtitle="Live view of the documents received for your orders."><RefreshButton onRefresh={reload} /></PageHead>
       <div className="stats">
         {cards.map((c) => (
           c.onClick

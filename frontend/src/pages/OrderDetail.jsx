@@ -1,13 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, Edit3, FileText, Mail, RefreshCw, UploadCloud, X } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Edit3, ExternalLink, FileText, Mail, RefreshCw, UploadCloud, X } from "lucide-react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import EmailContent from "../components/EmailContent.jsx";
 import PdfViewer from "../components/PdfViewer.jsx";
-import { Badge, Field, Modal, PageHead, Spinner, Tabs, fmtDate, fmtDateTime, useLoad, useToast } from "../components/ui.jsx";
+import { Badge, Field, Modal, PageHead, RefreshButton, Spinner, Tabs, fmtDate, fmtDateTime, useLoad, useToast } from "../components/ui.jsx";
 
 const REFRESH_MS = 8000;
+const PDF_TAB_LIFETIME_MS = 5 * 60 * 1000; // the new tab keeps the PDF; the browser copy is released after this
+
+/** Opens the document's PDF in a new browser tab. The tab is opened first, so pop-up blockers allow it. */
+async function openPdfInNewTab(documentId, toast) {
+  const tab = window.open("", "_blank");
+  try {
+    const url = await api.blobUrl(`/documents/${documentId}/file`);
+    if (tab) tab.location.href = url;
+    else window.location.assign(url);
+    setTimeout(() => URL.revokeObjectURL(url), PDF_TAB_LIFETIME_MS);
+  } catch (e) {
+    tab?.close();
+    toast(e.message, "err");
+  }
+}
+
+function CorrectAll({ questions, onConfirmAll }) {
+  const open = questions.filter((q) => !q.user_decision);
+  const confirmable = open.filter((q) => q.scan_answer !== "Unknown");
+  if (open.length === 0) return null;
+  return (
+    <div className="correct-all">
+      <span className="muted">
+        {confirmable.length > 0 ? `${confirmable.length} question(s) not confirmed yet.` : ""}
+        {open.length > confirmable.length ? ` ${open.length - confirmable.length} need a Yes or No answer first.` : ""}
+      </span>
+      <button className="btn primary" disabled={confirmable.length === 0} onClick={onConfirmAll}><CheckCheck size={16} />Correct All</button>
+    </div>
+  );
+}
 
 function QuestionCard({ question, canConfirm, locked, onDecide, onShowPage }) {
   const [wrong, setWrong] = useState(false);
@@ -148,11 +178,21 @@ export default function OrderDetail() {
     }
   };
   const decide = (question) => (body) => perform(() => api.post(`/documents/${current.id}/questions/${question.question_key}/confirm`, body));
+  const confirmAll = async () => {
+    try {
+      const result = await api.post(`/documents/${current.id}/questions/confirm-all`);
+      toast(`${result.confirmed} question(s) marked correct.${result.needs_answer ? ` ${result.needs_answer} still need a Yes or No answer.` : ""}`);
+      reload();
+    } catch (e) {
+      toast(e.message, "err");
+    }
+  };
 
   return (
     <>
       <PageHead title={`Order ${orderNo}`} subtitle={`${documents.length} document(s) received`}>
         <Link className="btn" to="/orders"><ArrowLeft size={16} />Orders</Link>
+        <RefreshButton onRefresh={reload} />
         {manual && can("orders.upload") && <button className="btn primary" disabled={ready === 0} onClick={() => perform(() => api.post(`/orders/${orderNo}/upload`), "Queued for upload.")}><UploadCloud size={16} />Approve for Upload{ready > 0 ? ` (${ready})` : ""}</button>}
       </PageHead>
 
@@ -207,7 +247,10 @@ export default function OrderDetail() {
       <section className="card">
         <div className="card-head">
           <div><h2>Validation Questionnaire</h2><p className="muted">{current.document_name || current.original_name} · {current.doc_type}</p></div>
-          {current.htp_required !== null && <div className="htp">HTP Team Required <Badge value={current.htp_required ? "Yes" : "No"} /></div>}
+          <div className="row wrap">
+            {current.htp_required !== null && <div className="htp">HTP Team Required <Badge value={current.htp_required ? "Yes" : "No"} /></div>}
+            <button className="btn small" title="Open the PDF in a new tab" onClick={() => openPdfInNewTab(current.id, toast)}><ExternalLink size={15} />Open PDF in new tab</button>
+          </div>
         </div>
         <div className="review">
           <div className="review-left">
@@ -215,6 +258,7 @@ export default function OrderDetail() {
             {current.last_error && <div className="alert err">{current.last_error}</div>}
             {current.questions.length === 0 && <p className="muted pad">This document type has no questions to confirm.</p>}
             {current.questions.map((q) => <QuestionCard key={q.question_key + q.user_decision} question={q} canConfirm={canConfirm} locked={locked} onDecide={decide(q)} onShowPage={setViewPage} />)}
+            {canConfirm && !locked && <CorrectAll questions={current.questions} onConfirmAll={confirmAll} />}
           </div>
           <div className="review-right"><PdfViewer documentId={current.id} page={viewPage} /></div>
         </div>

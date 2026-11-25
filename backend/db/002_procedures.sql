@@ -920,3 +920,37 @@ LANGUAGE sql AS $$
       AND d.pipeline_stage IN ('DONE', 'FAILED') AND d.upload_status NOT IN ('QUEUED', 'UPLOADING', 'UPLOADED')
     RETURNING d.id, d.order_no, d.original_name, d.temp_path;
 $$;
+
+
+-- ==================================================================== live monitor: document list with paging and order filter
+-- Same rows as sp_monitor_documents, one page at a time, optionally for matching order numbers or names.
+CREATE OR REPLACE FUNCTION sp_monitor_document_page(p_user_id uuid, p_search text, p_page int, p_size int)
+RETURNS TABLE (id uuid, order_no text, document_name text, doc_type text, source_type text, pipeline_stage text, validation_status text,
+               confirmation_status text, upload_status text, last_error text, received_at timestamptz, updated_at timestamptz, runs jsonb, total bigint)
+LANGUAGE sql STABLE AS $$
+    SELECT d.id, d.order_no, coalesce(d.document_name, d.original_name), d.doc_type, d.source_type, d.pipeline_stage, d.validation_status,
+           d.confirmation_status, d.upload_status, d.last_error, d.received_at, d.updated_at,
+           coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.started_at)
+                     FROM (SELECT DISTINCT ON (r.agent) r.agent, r.status, r.action, r.tool, r.summary, r.tool_calls, r.llm_tokens, r.started_at, r.finished_at
+                           FROM agent_runs r WHERE r.document_id = d.id ORDER BY r.agent, r.started_at DESC, r.id DESC) x), '[]'::jsonb),
+           count(*) OVER ()
+    FROM documents d
+    WHERE (p_user_id IS NULL OR d.owner_user_id = p_user_id)
+      AND (p_search IS NULL OR d.order_no ILIKE '%' || p_search || '%' OR coalesce(d.document_name, d.original_name) ILIKE '%' || p_search || '%')
+    ORDER BY (d.pipeline_stage NOT IN ('DONE', 'FAILED') OR d.upload_status IN ('QUEUED', 'UPLOADING')) DESC, d.updated_at DESC
+    LIMIT p_size OFFSET (p_page - 1) * p_size;
+$$;
+
+-- ==================================================================== intake log: Safe Dig mail only
+-- Mail with another subject is no longer fetched. Rows logged for it before that change are left
+-- in the table (they also mark the mail as seen) but are not shown in the intake log.
+CREATE OR REPLACE FUNCTION sp_intake_event_list(p_outcome text, p_page int, p_size int)
+RETURNS TABLE (id bigint, source_type text, source_name text, file_name text, sender text, subject text, outcome text,
+               reason text, created_at timestamptz, total bigint)
+LANGUAGE sql STABLE AS $$
+    SELECT id, source_type, source_name, file_name, sender, subject, outcome, reason, created_at, count(*) OVER ()
+    FROM intake_events
+    WHERE (p_outcome IS NULL OR outcome = p_outcome)
+      AND NOT (source_type = 'EMAIL' AND outcome = 'IGNORED' AND reason LIKE 'Subject does not match%')
+    ORDER BY created_at DESC LIMIT p_size OFFSET (p_page - 1) * p_size;
+$$;

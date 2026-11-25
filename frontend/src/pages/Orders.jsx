@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Eye, UploadCloud } from "lucide-react";
 import { api, query } from "../api.js";
 import { useAuth } from "../auth.jsx";
-import { Badge, PageHead, Pagination, Spinner, fmtDateTime, useLoad, useToast } from "../components/ui.jsx";
+import { Badge, PageHead, Pagination, RefreshButton, Spinner, fmtDateTime, useLoad, useToast } from "../components/ui.jsx";
 
 export default function Orders() {
   const [page, setPage] = useState(1);
@@ -29,7 +29,7 @@ export default function Orders() {
 
   return (
     <>
-      <PageHead title="Safe Dig Validation" subtitle="Every order, with what has arrived and how far it has got." />
+      <PageHead title="Safe Dig Validation" subtitle="Every order, with what has arrived and how far it has got."><RefreshButton onRefresh={reload} /></PageHead>
       <section className="card">
         <div className="card-head">
           <h2>Orders</h2>

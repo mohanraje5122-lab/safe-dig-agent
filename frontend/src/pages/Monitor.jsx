@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle2, ChevronRight, Circle, Eye, FileSearch, Inbox, Loader2, MinusCircle, ShieldCheck, Tags, UploadCloud, XCircle } from "lucide-react";
-import { api } from "../api.js";
-import { Badge, PageHead, Spinner } from "../components/ui.jsx";
+import { api, query } from "../api.js";
+import { Badge, PageHead, Pagination, Spinner } from "../components/ui.jsx";
 
 const POLL_MS = 2000;
+const DOC_PAGE_SIZE = 10;
+const SEARCH_DELAY_MS = 350;
 const VISION = "AI Vision Agent";
 const AGENTS = [
   { name: "Intake Agent", icon: Inbox, text: "Watches mailboxes and folders, screens spam and duplicates, and files each valid PDF." },
@@ -33,8 +35,8 @@ function ago(value, now) {
   return `${Math.round(seconds / 86400)} d ago`;
 }
 
-/** Polls one after another, so a slow response can never pile up requests. */
-function useMonitor() {
+/** Polls one after another, so a slow response can never pile up requests. A new page or filter polls at once. */
+function useMonitor(docPage, docSearch) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -42,7 +44,7 @@ function useMonitor() {
     let timer;
     const tick = async () => {
       try {
-        const next = await api.get("/monitor");
+        const next = await api.get(`/monitor${query({ doc_page: docPage, doc_size: DOC_PAGE_SIZE, doc_search: docSearch })}`);
         if (live) { setData(next); setFailed(false); }
       } catch {
         if (live) setFailed(true);
@@ -51,8 +53,18 @@ function useMonitor() {
     };
     tick();
     return () => { live = false; clearTimeout(timer); };
-  }, []);
+  }, [docPage, docSearch]);
   return [data, failed];
+}
+
+/** The search box value, applied after typing pauses. */
+function useSettled(value) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value.trim()), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return settled;
 }
 
 function agentState(agent, stats, data) {
@@ -221,7 +233,10 @@ function AgentRow({ agent, stats, latest, data }) {
 }
 
 export default function Monitor() {
-  const [data, failed] = useMonitor();
+  const [docPage, setDocPage] = useState(1);
+  const [docSearch, setDocSearch] = useState("");
+  const settledSearch = useSettled(docSearch);
+  const [data, failed] = useMonitor(docPage, settledSearch);
   const [pinned, setPinned] = useState(null);
   if (!data) return failed ? <div className="alert err">Could not load the monitor. Check that the API is running.</div> : <Spinner />;
 
@@ -258,11 +273,16 @@ export default function Monitor() {
         <section className="card">
           <div className="card-head">
             <h2>Documents</h2>
-            {!following && <button className="btn small" onClick={() => setPinned(null)}>Follow live</button>}
+            <div className="row wrap">
+              <input className="search" placeholder="Filter by order no or name…" aria-label="Filter documents by order number" value={docSearch}
+                onChange={(e) => { setDocSearch(e.target.value); setDocPage(1); setPinned(null); }} />
+              {!following && <button className="btn small" onClick={() => setPinned(null)}>Follow live</button>}
+            </div>
           </div>
           {data.documents.length === 0
-            ? <div className="empty-pane">No documents yet. They appear as soon as mail or folder files arrive.</div>
+            ? <div className="empty-pane">{settledSearch ? `No documents match "${settledSearch}".` : "No documents yet. They appear as soon as mail or folder files arrive."}</div>
             : <div className="doc-list">{data.documents.map((d) => <DocumentRow key={d.id} doc={d} selected={d.id === current.id} onSelect={() => setPinned(d.id)} />)}</div>}
+          {data.documents_page && <Pagination page={data.documents_page.page} size={data.documents_page.size} total={data.documents_page.total} onChange={(p) => { setDocPage(p); setPinned(null); }} />}
         </section>
         <section className="card">
           {current ? <Trace doc={current} now={data.server_time} /> : <><div className="card-head"><h2>Execution trace</h2></div><div className="empty-pane">Nothing to trace yet.</div></>}

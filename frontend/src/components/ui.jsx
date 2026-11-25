@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, X } from "lucide-react";
 
 const ToastContext = createContext(() => {});
 export const useToast = () => useContext(ToastContext);
@@ -89,6 +89,17 @@ export const Spinner = () => <div className="spinner"><Loader2 className="spin" 
 
 export function PageHead({ title, subtitle, children }) {
   return <div className="page-head"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div><div className="row">{children}</div></div>;
+}
+
+/** Reloads the page's data now, instead of waiting for the automatic refresh. */
+export function RefreshButton({ onRefresh }) {
+  const [spinning, setSpinning] = useState(false);
+  const refresh = () => {
+    onRefresh();
+    setSpinning(true);
+    setTimeout(() => setSpinning(false), 700);
+  };
+  return <button type="button" className="btn" title="Refresh now" onClick={refresh} disabled={spinning}><RefreshCw size={16} className={spinning ? "spin" : ""} />Refresh</button>;
 }
 
 export function Tabs({ tabs, active, onChange }) {

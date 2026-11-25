@@ -151,6 +151,7 @@ class MonitorRepository(_Repository):
     def latest(self, user_id): return self.db.rows("sp_monitor_latest", user_id=user_id)
     def feed(self, user_id, limit): return self.db.rows("sp_monitor_feed", user_id=user_id, limit=limit)
     def documents(self, user_id, limit): return self.db.rows("sp_monitor_documents", user_id=user_id, limit=limit)
+    def document_page(self, user_id, search, page, size): return self.db.rows("sp_monitor_document_page", user_id=user_id, search=search, page=page, size=size)
 
 
 class UploadRepository(_Repository):
